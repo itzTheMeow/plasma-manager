@@ -244,7 +244,19 @@ in
               # We delete plasma-org.kde.plasma.desktop-appletsrc to hinder it
               # growing indefinitely. See:
               # https://github.com/nix-community/plasma-manager/issues/76
-              [ -f ${config.xdg.configHome}/plasma-org.kde.plasma.desktop-appletsrc ] && rm ${config.xdg.configHome}/plasma-org.kde.plasma.desktop-appletsrc
+              # link-aware, if the file is a symlink then delete the source instead of the link
+              appletsrc="${config.xdg.configHome}/plasma-org.kde.plasma.desktop-appletsrc"
+              if [ -L "$appletsrc" ]; then
+                target="$(readlink -f "$appletsrc")"
+                rm -f "$target"
+                # Recreate the target: kconfig silently drops every write
+                # while the path resolves to a missing file, so leaving the
+                # link dangling would lose all panel state until something
+                # else creates the file.
+                touch "$target"
+              elif [ -f "$appletsrc" ]; then
+                rm -f "$appletsrc"
+              fi
             '';
             panelLayoutStr = (
               import ../lib/panel.nix {
